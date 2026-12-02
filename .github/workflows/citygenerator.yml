@@ -46,6 +46,7 @@ jobs:
           else
             npm run build
           fi
+          test -d ./dist
 
       - name: Push compiled assets to 'cdn' branch (for jsDelivr)
         uses: peaceiris/actions-gh-pages@v3
@@ -59,10 +60,10 @@ jobs:
         uses: actions/configure-pages@v5
 
       - name: Upload static site artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v4
         with:
           path: './dist'
 
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
