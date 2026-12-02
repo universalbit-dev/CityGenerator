@@ -9,47 +9,52 @@ on:
     - cron: '0 2 * * *'
   workflow_dispatch:
 
+concurrency:
+  group: snyk-scan-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'schedule' }}
+
 jobs:
   snyk-scan:
     runs-on: ubuntu-latest
-    environment: snyk  
-    
+    timeout-minutes: 15
+    environment: snyk
+
     permissions:
       contents: read
       security-events: write
       actions: read
-    
+
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
-      
-      - name: Set up Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
         with:
           node-version: '22'
-      
-      - name: Verify Snyk token exists
-        run: |
-          if [ -z "${{ secrets.SNYK_TOKEN }}" ]; then
-            echo "❌ ERROR: SNYK_TOKEN secret is not set"
-            exit 1
-          else
-            echo "✅ SNYK_TOKEN secret is configured"
-          fi
-      
-      - name: Run Snyk to check for vulnerabilities
-        uses: snyk/actions/node@master
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run Snyk test
+        uses: snyk/actions/node@v1.0.0
         continue-on-error: true
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
         with:
-          args: --all-projects --severity-threshold=medium
-      
-      - name: Run Snyk Monitor (track project)
+          args: --severity-threshold=medium --sarif-file-output=snyk.sarif
+          command: test
+
+      - name: Upload SARIF to GitHub Security
+        uses: github/codeql-action/upload-sarif@v4
+        if: always()
+        with:
+          sarif_file: snyk.sarif
+          wait-for-processing: true
+
+      - name: Monitor project in Snyk
         if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
-        uses: snyk/actions/node@master
+        run: npx --yes snyk@latest monitor
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
-        with:
-          command: monitor
-          args: --all-projects
