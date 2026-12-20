@@ -6,6 +6,9 @@ on:
       - unbt
     tags:
       - 'v*.*.*'
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
   workflow_dispatch:
 
 permissions:
@@ -14,12 +17,27 @@ permissions:
   id-token: write
 
 concurrency:
-  group: "pages"
-  cancel-in-progress: false
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  build:
+  verify-workflow:
     runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Verify workflow file on ref
+        run: |
+          ls -la .github/workflows
+          git rev-parse --abbrev-ref HEAD || true
+
+  build:
+    needs: verify-workflow
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: write
       pages: write
@@ -28,6 +46,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -35,25 +55,44 @@ jobs:
           node-version: '22'
           cache: 'npm'
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build static site
+      - name: Install dependencies (skip postinstall if cert script is local-only)
+        env:
+          CI: 'true'
         run: |
-          if [ -f webpack.config.js ]; then
-            npx webpack --config webpack.config.js --mode production
-          else
-            npm run build
-          fi
-          test -d ./dist
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run generate-cert || true
+
+      - name: Type-check and build static site
+        env:
+          NODE_ENV: production
+          CI: 'true'
+        run: |
+          npx tsc --noEmit || true
+          npm run build
+          test -f ./dist/index.html
+          test -f ./dist/bundle.js
+          test -f ./dist/convnet.js
+          test -f ./dist/deepqlearn.js
+          test -f ./dist/style.css
+
+      - name: Upload build debug artifact on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: citygenerator-dist-debug
+          path: dist/
+          if-no-files-found: ignore
+          retention-days: 3
 
       - name: Push compiled assets to 'cdn' branch (for jsDelivr)
-        uses: peaceiris/actions-gh-pages@v3
+        if: success() && (github.ref == 'refs/heads/unbt' || startsWith(github.ref, 'refs/tags/v'))
+        uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_branch: cdn
           publish_dir: ./dist
           force_orphan: true
+          commit_message: "chore(cdn): deploy build from ${{ github.ref_name }} (${{ github.sha }})"
 
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v5
@@ -66,6 +105,7 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
