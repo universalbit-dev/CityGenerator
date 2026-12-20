@@ -1,0 +1,17 @@
+/*!
+* @svgdotjs/svg.js - A lightweight library for manipulating and animating SVG.
+* @version 3.2.11
+* https://svgjs.dev/
+*
+* @copyright Wout Fierens <wout@mick-wout.com>
+* @license MIT
+*
+* BUILT: 2026-12-17T16:23:15.000Z
+*/
+
+/**
+ * JSTS. See https://github.com/bjornharrtell/jsts
+ * https://github.com/bjornharrtell/jsts/blob/master/LICENSE_EDLv1.txt
+ * https://github.com/bjornharrtell/jsts/blob/master/LICENSE_EPLv1.txt
+ * @license
+ */
