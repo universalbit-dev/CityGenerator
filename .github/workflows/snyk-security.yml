@@ -2,9 +2,9 @@ name: Snyk Security Scan
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ unbt ]
   pull_request:
-    branches: [ main, master ]
+    branches: [ unbt ]
   schedule:
     - cron: '0 2 * * *'
   workflow_dispatch:
