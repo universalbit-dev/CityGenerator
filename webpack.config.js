@@ -1,18 +1,24 @@
+const fs = require('fs');
 const path = require('path');
 const { ModuleFederationPlugin } = require('webpack').container;
 const HtmlWebpackPlugin = require('html-webpack-plugin');
-const { CleanWebpackPlugin } = require('clean-webpack-plugin');
+
+const isProd = process.env.NODE_ENV === 'production' || process.env.CI === 'true' || process.env.CI === '1';
+const certPath = path.join(__dirname, 'ssl', 'certificate.pem');
+const keyPath = path.join(__dirname, 'ssl', 'private-key.pem');
+const hasSslCerts = fs.existsSync(certPath) && fs.existsSync(keyPath);
 
 module.exports = {
   entry: ['./src/js/index.js', './src/main.ts'],
-  mode: process.env.NODE_ENV === 'production' || process.env.CI ? 'production' : 'development',
-  devtool: 'source-map',
+  mode: isProd ? 'production' : 'development',
+  devtool: isProd ? 'source-map' : 'eval-cheap-module-source-map',
 
   output: {
     filename: 'bundle.js',
+    chunkFilename: '[name].bundle.js',
     path: path.resolve(__dirname, 'dist'),
     clean: true,
-    publicPath: process.env.NODE_ENV === 'production' || process.env.CI ? '/CityGenerator/' : '/',
+    publicPath: isProd ? '/CityGenerator/' : '/',
   },
 
   resolve: {
@@ -27,7 +33,12 @@ module.exports = {
     rules: [
       {
         test: /\.tsx?$/,
-        use: 'ts-loader',
+        use: {
+          loader: 'ts-loader',
+          options: {
+            transpileOnly: true,
+          },
+        },
         exclude: /node_modules/,
       },
       {
@@ -46,12 +57,19 @@ module.exports = {
   },
 
   plugins: [
-    new CleanWebpackPlugin(),
     new HtmlWebpackPlugin({
       title: 'CityGenerator',
       template: './src/html/index.html',
       filename: 'index.html',
       inject: 'body',
+      minify: isProd
+        ? {
+            collapseWhitespace: true,
+            removeComments: true,
+            removeRedundantAttributes: true,
+            useShortDoctype: true,
+          }
+        : false,
     }),
     new ModuleFederationPlugin({
       name: 'fabcity',
@@ -60,14 +78,13 @@ module.exports = {
         './Module': './src/main',
       },
       shared: {
-        'underscore': { singleton: true },
-        'jszip': { singleton: true, eager: true },
-        'convnetjs': { singleton: true },
-        '@types/jsts': { singleton: true, eager: true },
-        'digibyte-js': { singleton: true },
-        'browserify': { singleton: true },
-        'flatbush': { singleton: true },
-        'jdenticon': { singleton: true, eager: false, requiredVersion: false },
+        underscore: { singleton: true, requiredVersion: false },
+        jszip: { singleton: true, eager: true, requiredVersion: false },
+        convnetjs: { singleton: true, requiredVersion: false },
+        'digibyte-js': { singleton: true, requiredVersion: false },
+        browserify: { singleton: true, requiredVersion: false },
+        flatbush: { singleton: true, requiredVersion: false },
+        jdenticon: { singleton: true, eager: false, requiredVersion: false },
       },
     }),
   ],
@@ -76,6 +93,15 @@ module.exports = {
     static: {
       directory: path.join(__dirname, 'dist'),
     },
+    server: hasSslCerts
+      ? {
+          type: 'https',
+          options: {
+            key: fs.readFileSync(keyPath),
+            cert: fs.readFileSync(certPath),
+          },
+        }
+      : 'http',
     port: 8002,
     open: true,
     hot: true,
@@ -87,7 +113,14 @@ module.exports = {
 
   optimization: {
     splitChunks: {
-      chunks: 'async'
-    }
-  }
+      chunks: 'async',
+    },
+    moduleIds: 'deterministic',
+    chunkIds: 'deterministic',
+  },
+
+  ignoreWarnings: [
+    /Failed to parse source map/,
+  ],
 };
+

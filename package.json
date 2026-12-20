@@ -28,7 +28,6 @@
     "@types/jsts": "^0.17.23",
     "@types/noisejs": "^0.0.31",
     "@types/three": "^0.160.0",
-    "clean-webpack-plugin": "^4.0.0",
     "css-loader": "^7.1.2",
     "html-webpack-plugin": "^5.6.3",
     "open": "^10.1.0",
