@@ -74,6 +74,7 @@
   "overrides": {
     "elliptic": "^6.6.1",
     "esbuild": "^0.25.13",
+    "fflate": "^0.8.4",
     "serialize-javascript": "^7.0.5",
     "minimatch": "^11.0.9",
     "braces": "^3.0.3",
