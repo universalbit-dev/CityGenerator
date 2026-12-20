@@ -3,8 +3,7 @@ name: Build and Deploy CityGenerator
 on:
   push:
     branches:
-      - master
-      - main
+      - unbt
     tags:
       - 'v*.*.*'
   workflow_dispatch:
